@@ -1,0 +1,139 @@
+---
+title: "Contributing guide"
+description: "How to report bugs, submit pull requests, set up your development environment, and contribute to Floci."
+---
+
+Floci is MIT licensed and welcomes contributions of all kinds — bug reports, missing API actions, documentation improvements, and code.
+
+## Ways to contribute
+
+- **Bug reports** — open a GitHub issue with a minimal reproduction
+- **Missing API actions** — open a feature request describing the AWS behavior you need
+- **Pull requests** — new service implementations, bug fixes, or improvements
+- **Documentation** — clarifications, examples, and corrections are always welcome
+- **Compatibility tests** — add cases to the [floci-compatibility-tests](https://github.com/hectorvent/floci-compatibility-tests) project
+
+<CardGroup cols={2}>
+  <Card title="GitHub Issues" icon="circle-dot" href="https://github.com/hectorvent/floci/issues/new/choose">
+    Report bugs or request missing AWS API actions.
+  </Card>
+  <Card title="GitHub Discussions" icon="comments" href="https://github.com/hectorvent/floci/discussions">
+    Feature ideas, compatibility questions, design tradeoffs — no idea too early.
+  </Card>
+  <Card title="Slack community" icon="slack" href="https://join.slack.com/t/floci/shared_invite/zt-3tjn02s3q-A00kEjJ1cZxsg_imTfy6Cw">
+    Ask questions, share feedback, and connect with other contributors.
+  </Card>
+  <Card title="Pull requests" icon="code-pull-request" href="https://github.com/hectorvent/floci/pulls">
+    Submit fixes, new service actions, or documentation improvements.
+  </Card>
+</CardGroup>
+
+## Development setup
+
+<Steps>
+  <Step title="Install prerequisites">
+    You need:
+
+    - **Java 25+** — any distribution works. [SDKMAN](https://sdkman.io/) is a convenient way to install it:
+
+    ```bash
+    curl -s "https://get.sdkman.io" | bash
+    source "$HOME/.sdkman/bin/sdkman-init.sh"
+    sdk install java 25-open
+    ```
+
+    - **Maven 3.9+** — the repo includes a Maven wrapper (`./mvnw`), so a separate installation is optional.
+    - **Docker** — required for integration tests that spin up Lambda, RDS, and ElastiCache containers.
+  </Step>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/hectorvent/floci.git
+    cd floci
+    ```
+  </Step>
+  <Step title="Run in dev mode">
+    The Maven wrapper starts Quarkus with hot reload on port 4566:
+
+    ```bash
+    ./mvnw quarkus:dev
+    ```
+
+    If you prefer your own Maven installation (3.9+), use `mvn` instead of `./mvnw`.
+  </Step>
+  <Step title="Run the tests">
+    ```bash
+    # Run all tests
+    ./mvnw test
+
+    # Run a single test class
+    ./mvnw test -Dtest=SsmIntegrationTest
+
+    # Run a single test method
+    ./mvnw test -Dtest=SsmIntegrationTest#putParameter
+    ```
+  </Step>
+</Steps>
+
+## Commit message format
+
+Floci uses [Conventional Commits](https://www.conventionalcommits.org/). semantic-release reads these to generate the changelog and version bumps automatically.
+
+| Prefix | When to use | Version bump |
+|--------|-------------|--------------|
+| `feat:` | New AWS API action or service | minor |
+| `fix:` | Bug fix or AWS compatibility correction | patch |
+| `perf:` | Performance improvement | patch |
+| `docs:` | Documentation only | none |
+| `chore:` | Build, CI, dependencies | none |
+| `feat!:` / `BREAKING CHANGE:` | Incompatible change | major |
+
+**Examples:**
+
+```
+feat: add SQS SendMessageBatch action
+fix: correct DynamoDB QueryFilter comparison operators
+feat!: change default storage mode to persistent
+```
+
+## Pull request checklist
+
+- `./mvnw test` passes locally
+- New or updated integration test added for any changed behavior
+- Commit messages follow Conventional Commits
+- PR is focused — one feature or fix per PR
+- Related issues are referenced in the PR description
+- If no new tests are included, the PR description explains why
+
+PRs that introduce new behavior must include tests. PRs that fix bugs should include a regression test where realistic. Documentation-only changes and low-risk refactors may omit tests, but the existing suite must still pass.
+
+<Note>
+  `AGENT.md` is the canonical agent instructions file for this repository. It contains the full architecture guide, protocol rules, and conventions for adding new services. If your coding agent expects a different filename, create a local symlink rather than copying it:
+
+  ```bash
+  ln -s AGENT.md CLAUDE.md
+  ln -s AGENT.md GEMINI.md
+  ln -s AGENT.md COPILOT.md
+  ```
+</Note>
+
+## Adding a new AWS service
+
+See [Architecture](/contributing/architecture) for the full protocol and package conventions. Quick summary:
+
+1. Create `src/main/java/.../services/<service>/` with a Controller, Service, and `model/` package
+2. Pick the right protocol (Query, JSON 1.1, REST JSON, or REST XML)
+3. Register the service in `ServiceRegistry`
+4. Add config entries in `EmulatorConfig.java` and `application.yml`
+5. Add `*IntegrationTest.java` tests
+
+Always implement the real AWS wire protocol — never invent custom endpoints. The AWS SDK must work against Floci without modification.
+
+## Compatibility tests
+
+For full SDK and CLI compatibility validation, use the [floci-compatibility-tests](https://github.com/hectorvent/floci-compatibility-tests) companion project. It provides test suites across Java, Go, Node.js, Python, Rust, and the AWS CLI, and is the recommended starting point when verifying integration behavior end to end.
+
+## Reporting security issues
+
+<Warning>
+  Do not open public GitHub issues for security vulnerabilities. Use [GitHub private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability) instead.
+</Warning>

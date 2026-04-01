@@ -1,0 +1,131 @@
+---
+title: Installation
+description: Install Floci as a Docker image, a pre-built native binary, or build it from source.
+---
+
+Floci can be run three ways: as a Docker image (recommended), as a pre-built native binary, or built from source.
+
+## Docker (recommended)
+
+No installation required beyond Docker itself.
+
+```bash
+docker pull hectorvent/floci:latest
+```
+
+### Requirements
+
+- Docker 20.10+
+- `docker compose` v2+ (plugin syntax, not standalone `docker-compose`)
+
+### Image tags
+
+| Tag | Description |
+|---|---|
+| `latest` | Native image — sub-second startup, low memory **(default)** |
+| `x.y.z` | Native image — specific release version |
+| `latest-jvm` | JVM image — most compatible |
+| `x.y.z-jvm` | JVM image — specific release version |
+
+### Native vs JVM
+
+<Tabs>
+  <Tab title="Native (recommended)">
+    The `latest` tag is the native image — a self-contained executable with no JVM dependency. It starts in under 100 ms and uses approximately 50 MB of idle memory.
+
+    ```yaml
+    services:
+      floci:
+        image: hectorvent/floci:latest
+        ports:
+          - "4566:4566"
+        volumes:
+          - ./data:/app/data
+    ```
+  </Tab>
+  <Tab title="JVM">
+    Use the JVM image if you need broader platform compatibility or encounter native image issues.
+
+    ```yaml
+    services:
+      floci:
+        image: hectorvent/floci:latest-jvm
+        ports:
+          - "4566:4566"
+        volumes:
+          - ./data:/app/data
+    ```
+  </Tab>
+</Tabs>
+
+### Startup and memory comparison
+
+| Image | Tag | Typical startup | Idle memory |
+|---|---|---|---|
+| Native | `latest` / `x.y.z` | < 100 ms | ~50 MB |
+| JVM | `latest-jvm` / `x.y.z-jvm` | ~2 s | ~250 MB |
+
+### Docker Compose snippet
+
+The following `docker-compose.yml` uses the native image and mounts a local data directory for persistent storage:
+
+```yaml
+services:
+  floci:
+    image: hectorvent/floci:latest
+    ports:
+      - "4566:4566"
+    volumes:
+      - ./data:/app/data
+```
+
+Start Floci in the background:
+
+```bash
+docker compose up -d
+```
+
+All services are available at `http://localhost:4566`.
+
+## Build from source
+
+<Steps>
+  <Step title="Install prerequisites">
+    - Java 25+
+    - Maven 3.9+
+    - (Optional) GraalVM Mandrel for native compilation
+  </Step>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/hectorvent/floci.git
+    cd floci
+    ```
+  </Step>
+  <Step title="Run in dev mode">
+    Start Floci with hot reload on port 4566:
+
+    ```bash
+    mvn quarkus:dev
+    ```
+  </Step>
+  <Step title="Build a production JAR">
+    Package and run a production JAR:
+
+    ```bash
+    mvn clean package -DskipTests
+    java -jar target/quarkus-app/quarkus-run.jar
+    ```
+  </Step>
+  <Step title="Build a native executable (optional)">
+    Compile a self-contained native binary:
+
+    ```bash
+    mvn clean package -Pnative -DskipTests
+    ./target/floci-runner
+    ```
+
+    <Note>
+      Native compilation requires GraalVM or Mandrel with the `native-image` tool on your PATH. Build time is typically 2–5 minutes.
+    </Note>
+  </Step>
+</Steps>

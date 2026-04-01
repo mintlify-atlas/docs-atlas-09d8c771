@@ -1,0 +1,137 @@
+---
+title: "Docker Compose"
+description: "Run Floci with Docker Compose — from a minimal single-port setup to a full multi-container configuration with Lambda, RDS, and ElastiCache."
+---
+
+## Minimal setup
+
+For most services — SSM, SQS, SNS, S3, DynamoDB, API Gateway, Cognito, KMS, Kinesis, Secrets Manager, CloudFormation, Step Functions, IAM, STS, EventBridge, and CloudWatch — a single port is all you need:
+
+```yaml
+services:
+  floci:
+    image: hectorvent/floci:latest
+    ports:
+      - "4566:4566"
+    volumes:
+      - ./data:/app/data
+```
+
+All AWS API calls go to `http://localhost:4566`. Credentials can be anything.
+
+## Full setup (with Lambda, ElastiCache, and RDS)
+
+Lambda, ElastiCache, and RDS work by spawning real Docker containers. Floci needs access to the Docker socket to manage those containers, and their ports must be exposed to the host so your application can connect directly.
+
+```yaml
+services:
+  floci:
+    image: hectorvent/floci:latest
+    ports:
+      - "4566:4566"              # All AWS API calls
+      - "6379-6399:6379-6399"   # ElastiCache / Valkey proxy ports
+      - "7001-7099:7001-7099"   # RDS / PostgreSQL + MySQL proxy ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # Required for Lambda, ElastiCache, RDS
+      - ./data:/app/data
+      - ./init/start.d:/etc/floci/init/start.d:ro
+      - ./init/stop.d:/etc/floci/init/stop.d:ro
+    environment:
+      FLOCI_SERVICES_DOCKER_NETWORK: my-project_default
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+```
+
+## Port reference
+
+| Port / Range | Protocol | Purpose |
+|---|---|---|
+| `4566` | HTTP | All AWS API calls (every service) |
+| `6379–6399` | TCP | ElastiCache proxy — one port per replication group |
+| `7001–7099` | TCP | RDS proxy — one port per DB instance |
+
+When Floci creates an ElastiCache replication group or RDS instance, it starts the backing Docker container and assigns the next available port in the respective range. The assigned port is returned in the API response (`PrimaryEndpoint.Port` for ElastiCache, `Endpoint.Port` for RDS).
+
+## Multi-container setup
+
+When your application runs in a separate container from Floci, response URLs that contain `localhost` (such as SQS `QueueUrl`) won't resolve correctly inside your app container.
+
+<Warning>
+If you run your application in a separate container without setting `FLOCI_HOSTNAME`, SQS and other services will return URLs containing `localhost:4566`. Your app container will try to connect to its own loopback interface instead of the Floci container, causing connection failures.
+</Warning>
+
+<Steps>
+  <Step title="Add Floci to your Compose file">
+    Define the Floci service with the `FLOCI_HOSTNAME` environment variable set to its service name. This tells Floci to use that hostname when building response URLs.
+
+    ```yaml
+    services:
+      floci:
+        image: hectorvent/floci:latest
+        ports:
+          - "4566:4566"
+        environment:
+          FLOCI_HOSTNAME: floci   # Floci uses http://floci:4566/... in all response URLs
+    ```
+  </Step>
+  <Step title="Configure your application container">
+    Point your app's AWS SDK at the Floci container using its service name as the hostname, and declare the dependency so Floci starts first.
+
+    ```yaml
+      my-app:
+        build: .
+        environment:
+          AWS_ENDPOINT_URL: http://floci:4566
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+        depends_on:
+          - floci
+    ```
+  </Step>
+  <Step title="Attach spawned containers to the same network">
+    Lambda, ElastiCache, and RDS spawn additional Docker containers. Set `FLOCI_SERVICES_DOCKER_NETWORK` to the name of the network your Compose project creates (typically `<project-name>_default`) so those containers can communicate with your app.
+
+    ```yaml
+      floci:
+        image: hectorvent/floci:latest
+        environment:
+          FLOCI_HOSTNAME: floci
+          FLOCI_SERVICES_DOCKER_NETWORK: my-project_default
+        volumes:
+          - /var/run/docker.sock:/var/run/docker.sock
+    ```
+  </Step>
+  <Step title="Start the stack">
+    ```bash
+    docker compose up
+    ```
+
+    Your application can now call `http://floci:4566` and all returned URLs (SQS `QueueUrl`, S3 pre-signed URLs, SNS endpoints) will use `floci` as the hostname, resolving correctly from any container in the network.
+  </Step>
+</Steps>
+
+## Environment variable reference
+
+| Variable | Default | Description |
+|---|---|---|
+| `FLOCI_DEFAULT_REGION` | `us-east-1` | AWS region in ARNs |
+| `FLOCI_DEFAULT_ACCOUNT_ID` | `000000000000` | AWS account ID in ARNs |
+| `FLOCI_HOSTNAME` | _(unset)_ | Override hostname in response URLs |
+| `FLOCI_STORAGE_MODE` | `memory` | Global storage mode (`memory`, `persistent`, `hybrid`, `wal`) |
+| `FLOCI_STORAGE_PERSISTENT_PATH` | `./data` | Directory for persistent storage |
+| `FLOCI_SERVICES_LAMBDA_DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker host for Lambda containers |
+| `FLOCI_SERVICES_LAMBDA_EPHEMERAL` | `false` | Remove Lambda containers after each invocation |
+| `FLOCI_SERVICES_LAMBDA_DEFAULT_MEMORY_MB` | `128` | Default Lambda memory allocation |
+| `FLOCI_SERVICES_LAMBDA_DEFAULT_TIMEOUT_SECONDS` | `3` | Default Lambda timeout |
+| `FLOCI_SERVICES_LAMBDA_CODE_PATH` | `./data/lambda-code` | Where Lambda ZIPs are stored |
+| `FLOCI_SERVICES_ELASTICACHE_PROXY_BASE_PORT` | `6379` | First ElastiCache proxy port |
+| `FLOCI_SERVICES_ELASTICACHE_PROXY_MAX_PORT` | `6399` | Last ElastiCache proxy port |
+| `FLOCI_SERVICES_ELASTICACHE_DEFAULT_IMAGE` | `valkey/valkey:8` | Default Valkey/Redis Docker image |
+| `FLOCI_SERVICES_RDS_PROXY_BASE_PORT` | `7001` | First RDS proxy port |
+| `FLOCI_SERVICES_RDS_PROXY_MAX_PORT` | `7099` | Last RDS proxy port |
+| `FLOCI_SERVICES_RDS_DEFAULT_POSTGRES_IMAGE` | `postgres:16-alpine` | Default PostgreSQL image |
+| `FLOCI_SERVICES_RDS_DEFAULT_MYSQL_IMAGE` | `mysql:8.0` | Default MySQL image |
+| `FLOCI_SERVICES_RDS_DEFAULT_MARIADB_IMAGE` | `mariadb:11` | Default MariaDB image |
+| `FLOCI_SERVICES_DOCKER_NETWORK` | _(none)_ | Docker network for spawned containers |
+| `FLOCI_AUTH_VALIDATE_SIGNATURES` | `false` | Verify AWS request signatures |

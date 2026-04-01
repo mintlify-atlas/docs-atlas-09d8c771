@@ -1,0 +1,287 @@
+---
+title: "Databases"
+description: "ElastiCache (Redis / Valkey) and RDS (PostgreSQL / MySQL / MariaDB) — real database containers managed via the AWS API."
+---
+
+<Warning>
+  Both ElastiCache and RDS spin up real Docker containers. They require the Docker socket to be mounted in your Floci container, and the relevant port ranges to be exposed.
+
+  ```yaml
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  ```
+</Warning>
+
+## ElastiCache
+
+**Protocol:** Query (XML) for management API + Redis RESP protocol for data plane  
+**Management Endpoint:** `POST http://localhost:4566/`  
+**Data Endpoint:** `localhost:<proxy-port>` (TCP, port range 6379–6399)
+
+Floci manages real Valkey/Redis Docker containers and proxies TCP connections to them. Any Redis client works, including clients that use IAM authentication.
+
+<Accordion title="ElastiCache management operations (8)">
+
+| Action | Description |
+|---|---|
+| `CreateReplicationGroup` | Start a new Redis/Valkey cluster |
+| `DescribeReplicationGroups` | List clusters and their connection info |
+| `DeleteReplicationGroup` | Stop and remove a cluster |
+| `CreateUser` | Create an ElastiCache IAM user |
+| `DescribeUsers` | List ElastiCache users |
+| `ModifyUser` | Update user access strings |
+| `DeleteUser` | Remove an ElastiCache user |
+| `ValidateIamAuthToken` | Validate an IAM auth token (data-plane auth) |
+
+</Accordion>
+
+### Configuration
+
+```yaml
+floci:
+  services:
+    elasticache:
+      enabled: true
+      proxy-base-port: 6379
+      proxy-max-port: 6399
+      default-image: "valkey/valkey:8"
+```
+
+### Docker Compose Setup
+
+```yaml
+services:
+  floci:
+    image: hectorvent/floci:latest
+    ports:
+      - "4566:4566"
+      - "6379-6399:6379-6399"   # ElastiCache proxy ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FLOCI_SERVICES_DOCKER_NETWORK: my-project_default
+```
+
+<Note>
+  Set `FLOCI_SERVICES_DOCKER_NETWORK` to the Docker network your application container uses. This allows the Valkey/Redis containers to be reachable from both Floci and your application container by hostname.
+</Note>
+
+### Examples
+
+<Steps>
+  <Step title="Create a cluster">
+
+```bash
+export AWS_ENDPOINT=http://localhost:4566
+
+aws elasticache create-replication-group \
+  --replication-group-id my-cache \
+  --replication-group-description "Dev cache" \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+  <Step title="Get the connection port">
+
+```bash
+PORT=$(aws elasticache describe-replication-groups \
+  --replication-group-id my-cache \
+  --query 'ReplicationGroups[0].NodeGroups[0].PrimaryEndpoint.Port' \
+  --output text \
+  --endpoint-url $AWS_ENDPOINT)
+```
+
+  </Step>
+  <Step title="Connect with redis-cli">
+
+```bash
+redis-cli -h localhost -p $PORT ping
+
+redis-cli -h localhost -p $PORT set mykey "hello"
+redis-cli -h localhost -p $PORT get mykey
+```
+
+  </Step>
+  <Step title="Delete the cluster">
+
+```bash
+aws elasticache delete-replication-group \
+  --replication-group-id my-cache \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+</Steps>
+
+### IAM Authentication
+
+Floci supports ElastiCache IAM auth token validation. Create a user with an access string and validate tokens the same way real ElastiCache RBAC works.
+
+```bash
+export AWS_ENDPOINT=http://localhost:4566
+
+# Create an ElastiCache user
+aws elasticache create-user \
+  --user-id alice \
+  --user-name alice \
+  --engine redis \
+  --access-string "on ~* +@all" \
+  --no-no-password-required \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+---
+
+## RDS
+
+**Protocol:** Query (XML) for management API + PostgreSQL / MySQL wire protocol for data plane  
+**Management Endpoint:** `POST http://localhost:4566/`  
+**Data Endpoint:** `localhost:<proxy-port>` (TCP, port range 7001–7099)
+
+Floci manages real PostgreSQL, MySQL, and MariaDB Docker containers and proxies TCP connections to them, including IAM authentication support. Any JDBC-compatible client or native CLI (`psql`, `mysql`) works.
+
+<Accordion title="RDS management operations (14)">
+
+| Action | Description |
+|---|---|
+| `CreateDBInstance` | Start a new database instance |
+| `DescribeDBInstances` | List instances and their connection info |
+| `DeleteDBInstance` | Stop and remove an instance |
+| `ModifyDBInstance` | Update instance settings |
+| `RebootDBInstance` | Restart a database instance |
+| `CreateDBCluster` | Create an Aurora-compatible cluster |
+| `DescribeDBClusters` | List clusters |
+| `DeleteDBCluster` | Delete a cluster |
+| `ModifyDBCluster` | Update cluster settings |
+| `CreateDBParameterGroup` | Create a parameter group |
+| `DescribeDBParameterGroups` | List parameter groups |
+| `DeleteDBParameterGroup` | Delete a parameter group |
+| `ModifyDBParameterGroup` | Update parameter group settings |
+| `DescribeDBParameters` | List parameters in a group |
+
+</Accordion>
+
+### Supported Engines
+
+| Engine | Default Image |
+|---|---|
+| `postgres` | `postgres:16-alpine` |
+| `mysql` | `mysql:8.0` |
+| `mariadb` | `mariadb:11` |
+
+### Configuration
+
+```yaml
+floci:
+  services:
+    rds:
+      enabled: true
+      proxy-base-port: 7001
+      proxy-max-port: 7099
+      default-postgres-image: "postgres:16-alpine"
+      default-mysql-image: "mysql:8.0"
+      default-mariadb-image: "mariadb:11"
+```
+
+### Docker Compose Setup
+
+```yaml
+services:
+  floci:
+    image: hectorvent/floci:latest
+    ports:
+      - "4566:4566"
+      - "7001-7099:7001-7099"   # RDS proxy ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FLOCI_SERVICES_DOCKER_NETWORK: my-project_default
+      FLOCI_SERVICES_RDS_PROXY_BASE_PORT: "7001"
+```
+
+<Note>
+  Set `FLOCI_SERVICES_DOCKER_NETWORK` to the Docker network your application container uses. This allows the database containers to be reachable from both Floci and your application container.
+</Note>
+
+### Examples
+
+<Tabs>
+  <Tab title="PostgreSQL">
+
+<Steps>
+  <Step title="Create an instance">
+
+```bash
+export AWS_ENDPOINT=http://localhost:4566
+
+aws rds create-db-instance \
+  --db-instance-identifier mypostgres \
+  --db-instance-class db.t3.micro \
+  --engine postgres \
+  --master-username admin \
+  --master-user-password secret123 \
+  --allocated-storage 20 \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+  <Step title="Get connection details">
+
+```bash
+aws rds describe-db-instances \
+  --db-instance-identifier mypostgres \
+  --query 'DBInstances[0].Endpoint' \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+  <Step title="Connect with psql">
+
+```bash
+psql -h localhost -p 7001 -U admin
+```
+
+  </Step>
+</Steps>
+
+  </Tab>
+  <Tab title="MySQL">
+
+<Steps>
+  <Step title="Create an instance">
+
+```bash
+export AWS_ENDPOINT=http://localhost:4566
+
+aws rds create-db-instance \
+  --db-instance-identifier mymysql \
+  --db-instance-class db.t3.micro \
+  --engine mysql \
+  --master-username root \
+  --master-user-password secret123 \
+  --allocated-storage 20 \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+  <Step title="Get connection details">
+
+```bash
+aws rds describe-db-instances \
+  --db-instance-identifier mymysql \
+  --query 'DBInstances[0].Endpoint' \
+  --endpoint-url $AWS_ENDPOINT
+```
+
+  </Step>
+  <Step title="Connect with mysql client">
+
+```bash
+mysql -h 127.0.0.1 -P 7002 -u root -psecret123
+```
+
+  </Step>
+</Steps>
+
+  </Tab>
+</Tabs>

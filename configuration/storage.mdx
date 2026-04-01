@@ -1,0 +1,144 @@
+---
+title: "Storage"
+description: "Choose and configure Floci's storage backend: memory, persistent, hybrid, or WAL — globally or per service."
+---
+
+Floci supports four storage backends. You can set a global default and override it per service, giving you fine-grained control over the durability and performance trade-offs for each AWS service independently.
+
+## Storage modes
+
+| Mode | Data survives restart | Write performance | Best for |
+|---|---|---|---|
+| `memory` | No | Fastest — no I/O | Unit tests, CI pipelines |
+| `persistent` | Yes | Synchronous disk write on every change | Development with strict durability |
+| `hybrid` | Yes | In-memory reads, async flush to disk | General local development |
+| `wal` | Yes | Append-only write-ahead log with compaction | High-write workloads |
+
+<Tip>
+`hybrid` is the recommended mode for local development. It survives container restarts without blocking writes, keeping Floci fast while preserving your state.
+</Tip>
+
+## Global configuration
+
+Set the storage mode and data directory once and all services inherit it:
+
+```yaml
+floci:
+  storage:
+    mode: hybrid              # default for all services
+    persistent-path: ./data   # base directory for all persistent data
+    wal:
+      compaction-interval-ms: 30000
+```
+
+The equivalent environment variables:
+
+```bash
+FLOCI_STORAGE_MODE=hybrid
+FLOCI_STORAGE_PERSISTENT_PATH=/app/data
+```
+
+<Note>
+The WAL compaction interval controls how often Floci rewrites the append-only log into a compact snapshot. The default is `30000` ms (30 seconds). Lower values reduce log file growth; higher values reduce compaction overhead.
+</Note>
+
+## Per-service override
+
+When a service omits `mode`, it inherits the global `storage.mode`. Set a per-service mode only when you need different behaviour for that service:
+
+```yaml
+floci:
+  storage:
+    mode: memory              # default — everything uses memory
+    services:
+      dynamodb:
+        mode: persistent      # DynamoDB survives restarts; everything else stays in memory
+        flush-interval-ms: 5000
+      s3:
+        mode: hybrid          # S3 uses hybrid; everything else uses memory
+```
+
+## Recommended profiles
+
+<Tabs>
+  <Tab title="Fast CI">
+    All services run in memory. Fastest possible startup and test execution — nothing is written to disk.
+
+    ```yaml
+    floci:
+      storage:
+        mode: memory
+    ```
+
+    In docker-compose or GitHub Actions:
+
+    ```bash
+    FLOCI_STORAGE_MODE=memory
+    ```
+  </Tab>
+  <Tab title="Local development">
+    Hybrid mode — state survives container restarts without slowing down writes. The recommended starting point for day-to-day local development.
+
+    ```yaml
+    floci:
+      storage:
+        mode: hybrid
+        persistent-path: ./data
+    ```
+
+    Mount the data directory so it persists across `docker compose down`:
+
+    ```yaml
+    volumes:
+      - ./data:/app/data
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    ```
+  </Tab>
+  <Tab title="Durable development">
+    Persistent mode — every write is immediately flushed to disk. Use this when you need strict durability guarantees or are debugging storage-related issues.
+
+    ```yaml
+    floci:
+      storage:
+        mode: persistent
+        persistent-path: ./data
+    ```
+
+    ```yaml
+    volumes:
+      - ./data:/app/data
+    environment:
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    ```
+  </Tab>
+</Tabs>
+
+## Per-service environment variable overrides
+
+Override the global mode for individual services without touching the YAML file. When a variable is not set, the service inherits `FLOCI_STORAGE_MODE`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `FLOCI_STORAGE_SERVICES_SSM_MODE` | global default | SSM storage mode |
+| `FLOCI_STORAGE_SERVICES_SSM_FLUSH_INTERVAL_MS` | `5000` | SSM async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_SQS_MODE` | global default | SQS storage mode |
+| `FLOCI_STORAGE_SERVICES_S3_MODE` | global default | S3 storage mode |
+| `FLOCI_STORAGE_SERVICES_DYNAMODB_MODE` | global default | DynamoDB storage mode |
+| `FLOCI_STORAGE_SERVICES_DYNAMODB_FLUSH_INTERVAL_MS` | `5000` | DynamoDB async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_SNS_MODE` | global default | SNS storage mode |
+| `FLOCI_STORAGE_SERVICES_SNS_FLUSH_INTERVAL_MS` | `5000` | SNS async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_LAMBDA_MODE` | global default | Lambda storage mode |
+| `FLOCI_STORAGE_SERVICES_LAMBDA_FLUSH_INTERVAL_MS` | `5000` | Lambda async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_CLOUDWATCHLOGS_MODE` | global default | CloudWatch Logs storage mode |
+| `FLOCI_STORAGE_SERVICES_CLOUDWATCHLOGS_FLUSH_INTERVAL_MS` | `5000` | CloudWatch Logs async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_CLOUDWATCHMETRICS_MODE` | global default | CloudWatch Metrics storage mode |
+| `FLOCI_STORAGE_SERVICES_CLOUDWATCHMETRICS_FLUSH_INTERVAL_MS` | `5000` | CloudWatch Metrics async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_SECRETSMANAGER_MODE` | global default | Secrets Manager storage mode |
+| `FLOCI_STORAGE_SERVICES_SECRETSMANAGER_FLUSH_INTERVAL_MS` | `5000` | Secrets Manager async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_ACM_MODE` | global default | ACM storage mode |
+| `FLOCI_STORAGE_SERVICES_ACM_FLUSH_INTERVAL_MS` | `5000` | ACM async flush interval (ms) |
+| `FLOCI_STORAGE_SERVICES_OPENSEARCH_MODE` | global default | OpenSearch storage mode |
+| `FLOCI_STORAGE_SERVICES_OPENSEARCH_FLUSH_INTERVAL_MS` | `5000` | OpenSearch async flush interval (ms) |

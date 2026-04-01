@@ -1,0 +1,84 @@
+---
+title: "Services Overview"
+description: "All 25 AWS services emulated by Floci, available at http://localhost:4566 on a single port using the real AWS wire protocol."
+---
+
+Floci emulates 25 AWS services on a single port (`4566`). All services use the real AWS wire protocol — your existing AWS CLI commands and SDK clients work without modification.
+
+## Service Matrix
+
+| Service | Operations | Runtime | Protocol | Notable Features |
+|---|---|---|---|---|
+| **SSM Parameter Store** | 12 | Floci | JSON 1.1 | Version history, labels, SecureString, tagging |
+| **SQS** | 20 | Floci | Query / JSON | Standard & FIFO, DLQ, visibility timeout, batch, tagging |
+| **SNS** | 17 | Floci | Query / JSON | Topics, subscriptions, SQS / Lambda / HTTP delivery, tagging |
+| **S3** | 50+ | Floci | REST XML | Versioning, multipart upload, pre-signed URLs, Object Lock, event notifications |
+| **DynamoDB** | 20 | Floci | JSON 1.1 | GSI / LSI, Query, Scan, TTL, transactions, batch operations |
+| **DynamoDB Streams** | 4 | Floci | JSON 1.1 | Shard iterators, records, Lambda ESM trigger |
+| **Lambda** | 18 | Docker | REST JSON | Warm pool, aliases, SQS / Kinesis / DDB Streams ESM |
+| **API Gateway REST** | 40+ | Floci | REST JSON | Resources, methods, stages, Lambda proxy, MOCK integrations |
+| **API Gateway v2 (HTTP)** | 20 | Floci | REST JSON | Routes, integrations, JWT authorizers, stages |
+| **IAM** | 65+ | Floci | Query | Users, roles, groups, policies, instance profiles, access keys |
+| **STS** | 7 | Floci | Query | AssumeRole, WebIdentity, SAML, GetFederationToken, GetSessionToken |
+| **Cognito** | 24 | Floci | JSON 1.1 | User pools, app clients, auth flows, JWKS / OpenID well-known endpoints |
+| **KMS** | 18 | Floci | JSON 1.1 | Encrypt / decrypt, sign / verify, data keys, aliases |
+| **Kinesis** | 21 | Floci | JSON 1.1 | Streams, shards, enhanced fan-out, split / merge |
+| **Secrets Manager** | 14 | Floci | JSON 1.1 | Versioning, resource policies, tagging |
+| **Step Functions** | 12 | Floci | JSON 1.1 | ASL execution, task tokens, execution history |
+| **CloudFormation** | 20 | Floci | Query | Stacks, change sets, resource provisioning |
+| **EventBridge** | 14 | Floci | JSON 1.1 | Custom buses, rules, targets (SQS / SNS / Lambda) |
+| **CloudWatch Logs** | 14 | Floci | JSON 1.1 | Log groups, streams, ingestion, filtering |
+| **CloudWatch Metrics** | 8 | Floci | Query / JSON | Custom metrics, statistics, alarms |
+| **ElastiCache** | 8 | Docker | Query + RESP | Redis / Valkey, IAM auth, SigV4 validation |
+| **RDS** | 13 | Docker | Query + wire | PostgreSQL & MySQL & MariaDB, IAM auth, JDBC-compatible |
+| **ACM** | 12 | Floci | JSON 1.1 | Certificate issuance, validation lifecycle |
+| **SES** | 14 | Floci | Query | Send email / raw email, identity verification, DKIM attributes |
+| **OpenSearch** | 24 | Floci | REST JSON | Domain CRUD, tags, versions, instance types, upgrade stubs |
+
+<Note>
+  **Lambda**, **ElastiCache**, and **RDS** spin up real Docker containers. They require the Docker socket to be mounted:
+
+  ```yaml
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  ```
+</Note>
+
+## Common Setup
+
+Before calling any service, configure your AWS client to point to Floci:
+
+```bash
+export AWS_ENDPOINT_URL=http://localhost:4566
+export AWS_DEFAULT_REGION=us-east-1
+export AWS_ACCESS_KEY_ID=test
+export AWS_SECRET_ACCESS_KEY=test
+```
+
+All services respond on `http://localhost:4566`. Any region name and any credentials work — Floci does not validate them.
+
+## Service Categories
+
+<CardGroup cols={2}>
+  <Card title="Compute" icon="microchip" href="/services/compute">
+    Lambda, API Gateway v1 (REST), and API Gateway v2 (HTTP)
+  </Card>
+  <Card title="Messaging" icon="envelope" href="/services/messaging">
+    SQS, SNS, EventBridge, and Kinesis
+  </Card>
+  <Card title="Storage" icon="database" href="/services/storage">
+    S3, DynamoDB, DynamoDB Streams, Secrets Manager, and SSM Parameter Store
+  </Card>
+  <Card title="Security" icon="lock" href="/services/security">
+    IAM, STS, Cognito, KMS, and ACM
+  </Card>
+  <Card title="Networking" icon="globe" href="/services/networking">
+    SES and OpenSearch
+  </Card>
+  <Card title="Observability" icon="chart-line" href="/services/observability">
+    CloudWatch Logs, CloudWatch Metrics, Step Functions, and CloudFormation
+  </Card>
+  <Card title="Databases" icon="server" href="/services/databases">
+    ElastiCache (Redis / Valkey) and RDS (PostgreSQL / MySQL / MariaDB)
+  </Card>
+</CardGroup>

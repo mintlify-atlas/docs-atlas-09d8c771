@@ -1,0 +1,94 @@
+{
+  "projectType": "infrastructure",
+  "projectName": "Floci",
+  "projectDescription": "A free, open-source local AWS emulator that runs 25 services on a single port via Docker, with no account or auth token required.",
+  "theme": "aspen",
+  "primaryColor": "#040404",
+  "lightColor": "#239cec",
+  "darkColor": "#78c3f4",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started/installation",
+              "getting-started/quickstart",
+              "getting-started/aws-setup"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overview",
+              "configuration/storage",
+              "configuration/docker-compose",
+              "configuration/initialization-hooks"
+            ]
+          },
+          {
+            "group": "Services",
+            "pages": [
+              "services/overview",
+              "services/compute",
+              "services/messaging",
+              "services/storage",
+              "services/security",
+              "services/networking",
+              "services/observability",
+              "services/databases"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/guide",
+              "contributing/architecture"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "25 AWS services emulated on a single port (4566) with real AWS wire protocol",
+    "Sub-24ms startup time and ~13 MiB idle memory using GraalVM native image",
+    "Docker-backed Lambda, ElastiCache, and RDS with real IAM/SigV4 authentication",
+    "Four storage modes: memory, persistent, hybrid, and WAL",
+    "API Gateway v2 (HTTP) and Cognito support not available in LocalStack Community",
+    "No auth tokens, no feature gates, and MIT licensed — free forever",
+    "Initialization hooks for seeding data on startup and cleanup on shutdown",
+    "Compatibility tested across Java, Go, Node.js, Python, Rust, and AWS CLI SDKs"
+  ],
+  "publicApiSurface": [
+    "HTTP endpoint: http://localhost:4566 (all services)",
+    "SSM Parameter Store (12 operations)",
+    "SQS (17 operations)",
+    "SNS (13 operations)",
+    "S3 (30+ operations, versioning, multipart, pre-signed URLs, Object Lock)",
+    "DynamoDB (22 operations, GSI/LSI, transactions, TTL)",
+    "DynamoDB Streams (5 operations)",
+    "Lambda (25 operations, Docker-backed, ESM triggers)",
+    "API Gateway REST v1 (24 operations)",
+    "API Gateway v2 HTTP (16 operations, JWT authorizers)",
+    "IAM (65+ operations)",
+    "STS (7 operations)",
+    "Cognito (20 operations, JWKS/OIDC endpoints)",
+    "KMS (15 operations, sign/verify)",
+    "Kinesis (15 operations, enhanced fan-out)",
+    "Secrets Manager (10 operations)",
+    "Step Functions (11 operations, ASL execution)",
+    "CloudFormation (12 operations)",
+    "EventBridge (14 operations)",
+    "CloudWatch Logs (14 operations)",
+    "CloudWatch Metrics (5 operations)",
+    "ElastiCache (9 operations, Docker-backed Redis/Valkey)",
+    "RDS (14 operations, Docker-backed PostgreSQL/MySQL)",
+    "ACM (8 operations)",
+    "SES (14 operations)",
+    "OpenSearch (24 operations)"
+  ]
+}

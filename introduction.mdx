@@ -1,0 +1,100 @@
+---
+title: "Floci — Local AWS Emulator"
+description: "A free, open-source local AWS emulator. No account. No auth tokens. Just docker compose up."
+---
+
+Floci runs 25 AWS services on a single port (`4566`) using the real AWS wire protocol. Point your existing AWS SDK or CLI at `http://localhost:4566` — no code changes needed.
+
+> Named after [floccus](https://en.wikipedia.org/wiki/Cirrocumulus_floccus) — the cloud formation that looks exactly like popcorn.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/getting-started/quickstart">
+    Get Floci running and verify AWS CLI commands in under 5 minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/getting-started/installation">
+    Docker, native binary, or build from source
+  </Card>
+  <Card title="Services" icon="grid-2" href="/services/overview">
+    25 AWS services — Lambda, S3, DynamoDB, RDS, and more
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/overview">
+    Environment variables, storage modes, and Docker Compose setup
+  </Card>
+</CardGroup>
+
+## Why Floci?
+
+LocalStack's community edition [sunset in March 2026](https://blog.localstack.cloud/the-road-ahead-for-localstack/) — requiring auth tokens and freezing security updates. Floci is the no-strings-attached alternative.
+
+| | Floci | LocalStack Community |
+|---|---|---|
+| Auth token required | No | Yes (since March 2026) |
+| Security updates | Yes | Frozen |
+| Startup time | **~24 ms** | ~3.3 s |
+| Idle memory | **~13 MiB** | ~143 MiB |
+| Docker image size | **~90 MB** | ~1.0 GB |
+| License | **MIT** | Restricted |
+| API Gateway v2 / HTTP API | ✅ | ❌ |
+| Cognito | ✅ | ❌ |
+| ElastiCache (Redis + IAM auth) | ✅ | ❌ |
+| RDS (PostgreSQL + MySQL + IAM auth) | ✅ | ❌ |
+
+**25 services. 408/408 SDK tests passing. Free forever.**
+
+## Get running in 30 seconds
+
+<Steps>
+  <Step title="Start Floci">
+    ```yaml docker-compose.yml
+    services:
+      floci:
+        image: hectorvent/floci:latest
+        ports:
+          - "4566:4566"
+        volumes:
+          - ./data:/app/data
+    ```
+    ```bash
+    docker compose up -d
+    ```
+  </Step>
+  <Step title="Configure your AWS client">
+    Any dummy credentials work — no real AWS account needed.
+    ```bash
+    export AWS_ENDPOINT_URL=http://localhost:4566
+    export AWS_DEFAULT_REGION=us-east-1
+    export AWS_ACCESS_KEY_ID=test
+    export AWS_SECRET_ACCESS_KEY=test
+    ```
+  </Step>
+  <Step title="Run your first command">
+    ```bash
+    aws s3 mb s3://my-bucket
+    aws sqs create-queue --queue-name my-queue
+    aws dynamodb list-tables
+    ```
+  </Step>
+</Steps>
+
+## Supported services
+
+<CardGroup cols={2}>
+  <Card title="Compute" icon="microchip" href="/services/compute">
+    Lambda (Docker-backed), API Gateway v1 & v2
+  </Card>
+  <Card title="Messaging" icon="messages" href="/services/messaging">
+    SQS, SNS, EventBridge, Kinesis
+  </Card>
+  <Card title="Storage" icon="database" href="/services/storage">
+    S3, DynamoDB, DynamoDB Streams, Secrets Manager, SSM
+  </Card>
+  <Card title="Security" icon="shield-halved" href="/services/security">
+    IAM, STS, Cognito, KMS, ACM
+  </Card>
+  <Card title="Databases" icon="server" href="/services/databases">
+    RDS (PostgreSQL & MySQL), ElastiCache (Redis/Valkey)
+  </Card>
+  <Card title="Observability" icon="chart-line" href="/services/observability">
+    CloudWatch Logs & Metrics, Step Functions, CloudFormation
+  </Card>
+</CardGroup>
